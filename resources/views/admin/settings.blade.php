@@ -67,7 +67,8 @@ $tenant['name']);
                             value="{{ $s['office_hours_end'] }}" placeholder="18:00">
                     </div>
                     <div class="col-12 form-text">Office hours feed the <code>@{{office_hours}}</code> and
-                        <code>@{{office_status}}</code> placeholders in answers.</div>
+                        <code>@{{office_status}}</code> placeholders in answers.
+                    </div>
                 </div>
             </div>
         </div>
@@ -147,7 +148,8 @@ $tenant['name']);
                 </div>
                 <p class="form-text">Keys <code>name</code>, <code>email</code>, <code>phone</code> and
                     <code>course</code> fill the matching columns of the lead list; any other key is saved under
-                    "Details". Every field value can be used in answers as <code>@{{key}}</code>.</p>
+                    "Details". Every field value can be used in answers as <code>@{{key}}</code>.
+                </p>
                 <div id="lf_fields"></div>
                 <button class="btn btn-ghost mt-2" type="button" id="lf_add"><i class="fa-solid fa-plus"></i> Add
                     field</button>
@@ -218,6 +220,60 @@ $tenant['name']);
                             placeholder="You are the assistant of @{{site_name}}. Answer briefly and only about this business…">{{ $s['ai_system_prompt'] }}</textarea>
                         <div class="form-text">The AI is only asked when no FAQ, button or live-data answer matched. It
                             receives the closest FAQ entries as reference. Keys are stored encrypted.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="tab-whatsapp">
+            <div class="card-panel">
+                <h2>WhatsApp Cloud API Integration</h2>
+                <p class="text-muted">Connect your Meta WhatsApp Business number so customers on WhatsApp receive
+                    answers from this business's approved knowledge and AI.</p>
+
+                <div class="mb-3">
+                    <label class="form-label">Callback Webhook URL (paste this in Meta Developer Portal)</label>
+                    <div class="input-group">
+                        <input class="form-control mono" value="{{ $whatsappWebhookUrl }}" readonly>
+                        <button class="btn btn-ghost" type="button" data-copy="{{ $whatsappWebhookUrl }}"><i
+                                class="fa-regular fa-copy"></i> Copy</button>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="whatsapp_phone_id">Phone Number ID</label>
+                        <input class="form-control mono" id="whatsapp_phone_id" name="whatsapp_phone_id"
+                            value="{{ (string) ($tenant['whatsapp_phone_id'] ?? '') }}" maxlength="100"
+                            placeholder="104589234123456">
+                        <div class="form-text">Found in Meta App Dashboard &gt; WhatsApp &gt; API Setup.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label" for="whatsapp_verify_token">Webhook Verify Token</label>
+                        <input class="form-control mono" id="whatsapp_verify_token" name="whatsapp_verify_token"
+                            value="{{ (string) ($tenant['whatsapp_verify_token'] ?? '') }}" maxlength="100"
+                            placeholder="my_secret_verify_token_123">
+                        <div class="form-text">Create any secret text and enter the exact same value in Meta Webhook
+                            Configuration.</div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label" for="whatsapp_access_token">
+                            Permanent Access Token
+                            @if ($hasWhatsappToken)
+                            <span class="badge-pill badge-active">saved</span>
+                            @endif
+                        </label>
+                        <input class="form-control mono" id="whatsapp_access_token" name="whatsapp_access_token"
+                            type="password" autocomplete="new-password"
+                            placeholder="{{ $hasWhatsappToken ? 'Leave empty to keep the saved token' : 'EAAG...' }}">
+                        @if ($hasWhatsappToken)
+                        <div class="form-check mt-1">
+                            <input class="form-check-input" type="checkbox" id="clear_wa" name="clear_whatsapp_token"
+                                value="1">
+                            <label class="form-check-label" for="clear_wa">Remove the saved access token</label>
+                        </div>
+                        @endif
                     </div>
                 </div>
             </div>

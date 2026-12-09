@@ -85,8 +85,17 @@ class SettingsController extends Controller
         $hasOpenai = \Settings::hasSecret($tid, 'ai_openai_key');
         $hasGemini = \Settings::hasSecret($tid, 'ai_gemini_key');
         $timezones = \DateTimeZone::listIdentifiers();
-        $tabs = ['general' => 'General', 'behaviour' => 'Behaviour', 'lead' => 'Lead form', 'ai' => 'AI', 'embed' => 'Embed'];
+        $tabs = [
+            'general' => 'General',
+            'behaviour' => 'Behaviour',
+            'lead' => 'Lead form',
+            'ai' => 'AI',
+            'whatsapp' => 'WhatsApp',
+            'embed' => 'Embed',
+        ];
         $providers = ['auto' => 'Automatic (OpenAI, then Gemini)', 'openai' => 'OpenAI only', 'gemini' => 'Gemini only', 'none' => 'No AI'];
+        $hasWhatsappToken = !empty($tenant['whatsapp_token_enc']);
+        $whatsappWebhookUrl = url('/api/whatsapp/webhook');
 
         return view('admin.settings', compact(
             'tenant',
@@ -96,6 +105,8 @@ class SettingsController extends Controller
             'snippet',
             'hasOpenai',
             'hasGemini',
+            'hasWhatsappToken',
+            'whatsappWebhookUrl',
             'timezones',
             'tabs',
             'providers'
@@ -193,6 +204,21 @@ class SettingsController extends Controller
         $rejected = \Tenant::setDomains($tid, preg_split('/[\s,]+/', $post('domains')) ?: []);
         if ($rejected !== []) {
             call_user_func(['\\Auth', 'flash'], 'warning', 'These domains were not saved: ' . implode(', ', $rejected));
+        }
+        $waPhoneId = mb_substr($post('whatsapp_phone_id'), 0, 100);
+        $waVerifyToken = mb_substr($post('whatsapp_verify_token'), 0, 100);
+        $waToken = $post('whatsapp_access_token');
+
+        \Db::exec(
+            'UPDATE `tenants` SET `whatsapp_phone_id` = ?, `whatsapp_verify_token` = ? WHERE `id` = ?',
+            [$waPhoneId !== '' ? $waPhoneId : null, $waVerifyToken !== '' ? $waVerifyToken : null, $tid]
+        );
+
+        if ($request->boolean('clear_whatsapp_token')) {
+            \Db::exec('UPDATE `tenants` SET `whatsapp_token_enc` = NULL WHERE `id` = ?', [$tid]);
+        } elseif ($waToken !== '') {
+            $encToken = \Crypto::encrypt($waToken);
+            \Db::exec('UPDATE `tenants` SET `whatsapp_token_enc` = ? WHERE `id` = ?', [$encToken, $tid]);
         }
 
         \Activity::log(\Activity::SETTINGS_UPDATE, $me, $tid, 'Settings saved');
