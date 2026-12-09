@@ -1,0 +1,72 @@
+/* Chat widget - every selector is prefixed .bai- so it can be embedded on any website without side effects. */
+.bai-root, .bai-root * { box-sizing: border-box; }
+.bai-root {
+  --bai-accent: #2b63b7;
+  --bai-bg: #ffffff;
+  --bai-surface: #f3f6fb;
+  --bai-text: #0f172a;
+  --bai-muted: #6b7280;
+  --bai-bot: #e9fbe8;
+  --bai-user: #e8f2ff;
+  --bai-border: rgba(15, 23, 42, .12);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--bai-text);
+}
+.bai-root.bai-dark {
+  --bai-bg: #0f1a2e; --bai-surface: #16233b; --bai-text: #e6edf7; --bai-muted: #9aa3b2;
+  --bai-bot: #16341f; --bai-user: #1d3358; --bai-border: rgba(255, 255, 255, .12);
+}
+.bai-toggle {
+  position: fixed; right: 24px; bottom: 24px; z-index: 2147483000;
+  width: 58px; height: 58px; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--bai-accent); color: #fff; display: grid; place-items: center;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .25); transition: transform .15s ease;
+}
+.bai-toggle:hover { transform: scale(1.06); }
+.bai-toggle.bai-hidden { display: none; }
+.bai-toggle svg, .bai-icon-btn svg { width: 26px; height: 26px; fill: currentColor; }
+.bai-window {
+  position: fixed; right: 24px; bottom: 24px; z-index: 2147483001;
+  width: 390px; max-width: calc(100vw - 24px); height: 620px; max-height: calc(100vh - 24px);
+  background: var(--bai-bg); border-radius: 16px; overflow: hidden;
+  display: flex; flex-direction: column; box-shadow: 0 16px 48px rgba(15, 23, 42, .3);
+  opacity: 0; visibility: hidden; transform: translateY(16px) scale(.97); pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease, visibility .25s;
+}
+.bai-window.bai-open { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.bai-header { background: var(--bai-accent); color: #fff; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bai-title { font-weight: 700; font-size: 16px; margin: 0; }
+.bai-icon-btn { background: transparent; border: 0; color: #fff; cursor: pointer; padding: 4px 6px; border-radius: 8px; font-size: 16px; line-height: 1; }
+.bai-icon-btn:hover { background: rgba(255, 255, 255, .18); }
+.bai-icon-btn svg { width: 18px; height: 18px; }
+.bai-messages { flex: 1; overflow-y: auto; padding: 14px; background: var(--bai-surface); display: flex; flex-direction: column; gap: 10px; }
+.bai-row { display: flex; }
+.bai-row.bai-user { justify-content: flex-end; }
+.bai-bubble { max-width: 85%; padding: 9px 13px; border-radius: 12px; background: var(--bai-bot); word-wrap: break-word; overflow-wrap: anywhere; }
+.bai-user .bai-bubble { background: var(--bai-user); }
+.bai-bubble a { color: var(--bai-accent); text-decoration: underline; }
+.bai-time { font-size: 11px; color: var(--bai-muted); text-align: right; margin-top: 3px; }
+.bai-suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; background: var(--bai-surface); }
+.bai-suggestions:empty { display: none; }
+.bai-chip { border: 1px solid var(--bai-accent); background: transparent; color: var(--bai-accent); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.bai-chip:hover { background: var(--bai-accent); color: #fff; }
+.bai-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--bai-border); background: var(--bai-bg); }
+.bai-form input { flex: 1; min-width: 0; border: 1px solid var(--bai-border); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--bai-bg); color: var(--bai-text); }
+.bai-form input:disabled { opacity: .55; }
+.bai-send { border: 0; background: var(--bai-accent); color: #fff; border-radius: 10px; padding: 0 14px; cursor: pointer; font: inherit; font-weight: 600; }
+.bai-send:disabled { opacity: .55; cursor: not-allowed; }
+.bai-typing .bai-bubble { color: var(--bai-muted); font-style: italic; }
+.bai-lead { background: var(--bai-bg); border: 1px solid var(--bai-border); border-radius: 12px; padding: 14px; }
+.bai-lead-title { font-weight: 700; margin-bottom: 10px; }
+.bai-field { margin-bottom: 10px; }
+.bai-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.bai-field input, .bai-field select { width: 100%; border: 1px solid var(--bai-border); border-radius: 8px; padding: 9px 10px; font: inherit; background: var(--bai-bg); color: var(--bai-text); }
+.bai-error { color: #dc2626; font-size: 12px; min-height: 0; margin-top: 3px; }
+.bai-lead-submit { width: 100%; border: 0; background: var(--bai-accent); color: #fff; border-radius: 10px; padding: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+.bai-lead-submit:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 480px) {
+  .bai-window { right: 0; bottom: 0; width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .bai-root * { transition: none !important; animation: none !important; } }
