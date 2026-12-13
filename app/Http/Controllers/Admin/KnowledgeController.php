@@ -71,9 +71,10 @@ class KnowledgeController extends Controller
             }
 
             $docId = \Db::insert(
-                'INSERT INTO `knowledge_documents` (`tenant_id`, `title`, `source_type`, `status`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, NOW(), NOW())',
-                [$tid, mb_substr($title, 0, 180), $request->hasFile('doc_file') ? 'file' : 'text', 'active']
+                'INSERT INTO `knowledge_documents` (`tenant_id`, `title`, `source_type`, `is_active`, `created_at`, `updated_at`) VALUES (?, ?, ?, 1, NOW(), NOW())',
+                [$tid, mb_substr($title, 0, 180), $request->hasFile('doc_file') ? 'file' : 'text']
             );
+
 
             $chunks = $this->splitIntoChunks($content, 750);
             foreach ($chunks as $idx => $chunkText) {
@@ -88,13 +89,15 @@ class KnowledgeController extends Controller
 
         if ($act === 'toggle') {
             $id = (int) $request->input('id', 0);
+
             $doc = \Db::one('SELECT * FROM `knowledge_documents` WHERE `id` = ? AND `tenant_id` = ? AND `deleted_at` IS NULL', [$id, $tid]);
             if ($doc !== null) {
-                $newStatus = ($doc['status'] === 'active') ? 'disabled' : 'active';
-                \Db::exec('UPDATE `knowledge_documents` SET `status` = ?, `updated_at` = NOW() WHERE `id` = ? AND `tenant_id` = ?', [$newStatus, $id, $tid]);
-                return redirect()->route('admin.knowledge')->with('flash', 'Document status updated to ' . $newStatus . '.');
+                $newStatus = ((int) ($doc['is_active'] ?? 1) === 1) ? 0 : 1;
+                \Db::exec('UPDATE `knowledge_documents` SET `is_active` = ?, `updated_at` = NOW() WHERE `id` = ? AND `tenant_id` = ?', [$newStatus, $id, $tid]);
+                return redirect()->route('admin.knowledge')->with('flash', 'Document status updated to ' . ($newStatus === 1 ? 'Active' : 'Disabled') . '.');
             }
         }
+
 
         if ($act === 'delete') {
             $id = (int) $request->input('id', 0);

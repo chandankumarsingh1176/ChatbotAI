@@ -8,8 +8,12 @@ FAQs.');
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="mb-0">Indexed Chunks: {{ $previewDoc['title'] }}</h2>
-            <small class="text-muted">Status: {{ strtoupper((string) $previewDoc['status']) }} | Total Chunks: {{
-                count($previewChunks) }}</small>
+            @if ((int) ($d['is_active'] ?? 1) === 1)
+            <span class="badge-pill badge-active">Active</span>
+            @else
+            <span class="badge-pill bg-secondary text-white">Disabled</span>
+            @endif
+
         </div>
         <a href="{{ route('admin.knowledge') }}" class="btn btn-sm btn-ghost">Close Preview</a>
     </div>
@@ -77,7 +81,7 @@ FAQs.');
                                 <small class="text-muted">Updated: {{ $d['updated_at'] ?? $d['created_at'] }}</small>
                             </td>
                             <td>
-                                @if (($d['status'] ?? 'active') === 'active')
+                                @if (($d['is_active'] ?? 1) ===1)
                                 <span class="badge-pill badge-active">Active</span>
                                 @else
                                 <span class="badge-pill bg-secondary text-white">Disabled</span>
