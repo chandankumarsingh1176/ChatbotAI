@@ -1,112 +1,118 @@
 @php
-\Layout::header('Business Knowledge', 'knowledge', 'Approved product, service and policy knowledge for AI answers');
+\Layout::header('Business Knowledge', 'knowledge', 'Upload approved business policies, product catalogs, pricing, and
+FAQs.');
 @endphp
 
-<div class="row g-3">
+@if ($previewDoc)
+<div class="card-panel mb-4 border-primary">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Indexed Chunks: {{ $previewDoc['title'] }}</h2>
+            <small class="text-muted">Status: {{ strtoupper((string) $previewDoc['status']) }} | Total Chunks: {{
+                count($previewChunks) }}</small>
+        </div>
+        <a href="{{ route('admin.knowledge') }}" class="btn btn-sm btn-ghost">Close Preview</a>
+    </div>
+    <div class="row g-2">
+        @foreach ($previewChunks as $chunk)
+        <div class="col-md-6">
+            <div class="p-3 border rounded bg-light h-100">
+                <div class="fw-bold small text-primary mb-1">Chunk #{{ (int) $chunk['chunk_index'] + 1 }}</div>
+                <div class="small" style="white-space: pre-wrap;">{{ $chunk['content'] }}</div>
+            </div>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
+<div class="row g-4">
     <div class="col-lg-5">
-        <form method="POST" action="{{ route('admin.knowledge.action') }}" enctype="multipart/form-data"
-            class="card-panel">
-            <h2>{{ $editDoc ? 'Edit Knowledge #' . $editDoc['id'] : 'Add Business Knowledge' }}</h2>
-            @csrf
-            <input type="hidden" name="action" value="save">
-            <input type="hidden" name="id" value="{{ (int) ($editDoc['id'] ?? 0) }}">
-
-            <div class="mb-3">
-                <label class="form-label" for="title">Document Title</label>
-                <input class="form-control" id="title" name="title" value="{{ (string) ($editDoc['title'] ?? '') }}"
-                    maxlength="200" placeholder="Refund & Return Policy" required>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label" for="category">Category (optional)</label>
-                <input class="form-control" id="category" name="category"
-                    value="{{ (string) ($editDoc['category'] ?? '') }}" maxlength="100"
-                    placeholder="Policies, Products, Pricing">
-            </div>
-
-            @if (!$editDoc)
-            <div class="mb-3">
-                <label class="form-label" for="doc_file">Upload File (optional: .txt, .md, .csv, .json)</label>
-                <input class="form-control" id="doc_file" name="doc_file" type="file" accept=".txt,.md,.csv,.json">
-                <div class="form-text">Upload a file or paste the content directly below.</div>
-            </div>
-            @endif
-
-            <div class="mb-3">
-                <label class="form-label" for="raw_content">Approved Business Content</label>
-                <textarea class="form-control" id="raw_content" name="raw_content" rows="8"
-                    placeholder="Write clear facts about your products, eligibility, pricing, or policies...">{{ (string) ($editDoc['raw_content'] ?? '') }}</textarea>
-                <div class="form-text">Automatically split into searchable chunks. Only this client's AI can access this
-                    data.</div>
-            </div>
-
-            <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" {{
-                    $editDoc===null || (int) $editDoc['is_active']===1 ? 'checked' : '' }}>
-                <label class="form-check-label" for="is_active">Active for AI Retrieval</label>
-            </div>
-
-            <div class="d-flex gap-2">
-                <button class="btn btn-primary" type="submit">Save &amp; Index</button>
-                @if ($editDoc)
-                <a class="btn btn-ghost" href="{{ route('admin.knowledge') }}">Cancel</a>
-                @endif
-            </div>
-        </form>
+        <div class="card-panel">
+            <h2>Add Knowledge Document</h2>
+            <form method="post" action="{{ route('admin.knowledge.action') }}" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="action" value="create">
+                <div class="mb-3">
+                    <label class="form-label" for="title">Document Title</label>
+                    <input class="form-control" id="title" name="title" placeholder="e.g., Refund Policy & Pricing 2026"
+                        required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="doc_file">Upload File (optional: .txt, .md, .csv, .json)</label>
+                    <input class="form-control" id="doc_file" name="doc_file" type="file" accept=".txt,.md,.csv,.json">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="content">Or Paste Business Content</label>
+                    <textarea class="form-control" id="content" name="content" rows="7"
+                        placeholder="Paste approved product details, hours, policies, or service rules here..."></textarea>
+                </div>
+                <button class="btn btn-primary" type="submit"><i class="fa-solid fa-plus"></i> Save &amp; Index
+                    Knowledge</button>
+            </form>
+        </div>
     </div>
 
     <div class="col-lg-7">
         <div class="card-panel">
-            <h2>Client Knowledge Base</h2>
-            <div class="tbl-wrap">
-                <table class="table">
+            <h2>Indexed Knowledge Documents</h2>
+            @if (count($docs) === 0)
+            <p class="text-muted">No knowledge documents added yet.</p>
+            @else
+            <div class="table-responsive">
+                <table class="table align-middle">
                     <thead>
                         <tr>
                             <th>Title</th>
-                            <th>Category</th>
-                            <th>Chunks</th>
                             <th>Status</th>
-                            <th></th>
+                            <th>Chunks</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($documents as $doc)
+                        @foreach ($docs as $d)
                         <tr>
                             <td>
-                                <strong>{{ (string) $doc['title'] }}</strong><br>
-                                <small class="text-muted">{{ strtoupper((string) $doc['source_type']) }} · {{
-                                    \Util::formatDate((string) $doc['created_at']) }}</small>
+                                <div class="fw-semibold">{{ $d['title'] }}</div>
+                                <small class="text-muted">Updated: {{ $d['updated_at'] ?? $d['created_at'] }}</small>
                             </td>
-                            <td>{{ (string) ($doc['category'] ?: '—') }}</td>
-                            <td><span class="badge-pill badge-info">{{ (int) $doc['chunk_count'] }}</span></td>
                             <td>
-                                <span
-                                    class="badge-pill {{ (int) $doc['is_active'] ? 'badge-active' : 'badge-inactive' }}">
-                                    {{ (int) $doc['is_active'] ? 'Active' : 'Disabled' }}
-                                </span>
+                                @if (($d['status'] ?? 'active') === 'active')
+                                <span class="badge-pill badge-active">Active</span>
+                                @else
+                                <span class="badge-pill bg-secondary text-white">Disabled</span>
+                                @endif
                             </td>
-                            <td class="text-nowrap">
-                                <a class="btn btn-sm btn-ghost"
-                                    href="{{ route('admin.knowledge', ['edit' => (int) $doc['id']]) }}">Edit</a>
-                                <form method="POST" action="{{ route('admin.knowledge.action') }}" class="d-inline"
-                                    data-confirm="Delete this knowledge document and its indexed chunks?">
+                            <td><span class="mono">{{ (int) $d['chunk_count'] }}</span></td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ route('admin.knowledge', ['view' => $d['id']]) }}"
+                                    class="btn btn-sm btn-ghost" title="Inspect Chunks">
+                                    <i class="fa-regular fa-eye"></i>
+                                </a>
+                                <form method="post" action="{{ route('admin.knowledge.action') }}" class="d-inline">
+                                    @csrf
+                                    <input type="hidden" name="action" value="toggle">
+                                    <input type="hidden" name="id" value="{{ $d['id'] }}">
+                                    <button class="btn btn-sm btn-ghost" type="submit" title="Enable / Disable">
+                                        <i class="fa-solid fa-power-off"></i>
+                                    </button>
+                                </form>
+                                <form method="post" action="{{ route('admin.knowledge.action') }}" class="d-inline"
+                                    onsubmit="return confirm('Delete this document and its indexed chunks?');">
                                     @csrf
                                     <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="id" value="{{ (int) $doc['id'] }}">
-                                    <button class="btn btn-sm btn-outline-danger" type="submit"><i
-                                            class="fa-solid fa-trash"></i></button>
+                                    <input type="hidden" name="id" value="{{ $d['id'] }}">
+                                    <button class="btn btn-sm btn-ghost text-danger" type="submit" title="Delete">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
                                 </form>
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="5" class="text-muted text-center">No business knowledge documents uploaded yet.
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
             </div>
+            @endif
         </div>
     </div>
 </div>
