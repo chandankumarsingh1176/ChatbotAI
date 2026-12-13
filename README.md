@@ -15,6 +15,7 @@ An enterprise-ready, multi-tenant customer support chatbot platform built with *
   - **Website Embed Widget:** Lightweight, customizable `<script>` embed with lead capture forms and domain whitelisting.
   - **WhatsApp Cloud API Integration:** Webhook support (`/api/whatsapp/webhook`) using the exact same client knowledge and AI engine.
 - **Role-Based Admin Panel:** Includes Dashboard analytics, Chat Transcripts, Lead CSV Exports, Button Analytics, Team Management, Activity Logs, and System Health Checks.
+- **Dynamic AI Text-to-SQL Engine:** Automatically inspects connected external MySQL databases (`AutoDatabaseAiService`), generates safe read-only `SELECT` queries from natural language questions, and formats results with contextual follow-up suggestions.
 
 ---
 
