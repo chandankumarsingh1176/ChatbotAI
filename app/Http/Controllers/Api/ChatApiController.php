@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use App\Services\AutoDatabaseAiService;
 
 require_once app_path('Services/includes/bootstrap.php');
 
@@ -205,6 +206,18 @@ class ChatApiController extends Controller
                         }
                     }
                 }
+            }
+        }
+        $history = \Db::all(
+            'SELECT `sender`, `message` FROM `chat_messages` WHERE `session_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 8',
+            [$sid, $tid]
+        );
+        $history = array_reverse($history);
+
+        if (($settings['bot_safe_mode'] ?? '0') !== '1' && ($settings['ai_provider'] ?? 'auto') !== 'none') {
+            $autoDbResult = AutoDatabaseAiService::answerFromConnectedDatabases($tid, $sid, $question, $history, $settings);
+            if ($autoDbResult !== null) {
+                return $autoDbResult;
             }
         }
 
