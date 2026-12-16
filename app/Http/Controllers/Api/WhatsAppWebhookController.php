@@ -84,6 +84,95 @@ class WhatsAppWebhookController extends Controller
 
         return response()->json(['status' => 'ok']);
     }
+    // private function handleIncomingMessage(int $tid, array $tenant, array $settings, string $waPhone, string $profileName, string $text): void
+    // {
+    //     $sessionUid = 'wa_' . $tid . '_' . preg_replace('/[^0-9]/', '', $waPhone);
+    //     $session = \Db::one('SELECT * FROM `chat_sessions` WHERE `session_uid` = ? AND `tenant_id` = ? LIMIT 1', [$sessionUid, $tid]);
+
+    //     if ($session === null) {
+    //         $sid = \Db::insert(
+    //             'INSERT INTO `chat_sessions` (`tenant_id`, `session_uid`, `user_ip`, `status`, `started_at`) VALUES (?, ?, ?, 1, NOW())',
+    //             [$tid, $sessionUid, 'whatsapp:' . $waPhone]
+    //         );
+    //         \Db::exec(
+    //             'INSERT INTO `chatbot_visitors` (`tenant_id`, `session_id`, `full_name`, `mobile`, `created_at`) VALUES (?, ?, ?, ?, NOW())',
+    //             [$tid, $sid, $profileName !== '' ? $profileName : null, $waPhone]
+    //         );
+    //     } else {
+    //         $sid = (int) $session['id'];
+    //     }
+
+    //     \Db::exec(
+    //         'INSERT INTO `chat_messages` (`tenant_id`, `session_id`, `sender`, `message`, `source`, `timestamp`) VALUES (?, ?, 1, ?, ?, NOW())',
+    //         [$tid, $sid, $text, 'whatsapp']
+    //     );
+
+    //     $chatEngine = new ChatApiController();
+    //     $result = $chatEngine->processQueryWithKnowledgeAndAi($tid, $sid, $text, $settings);
+
+    //     $replyText = preg_replace('/\*\*(.*?)\*\*/', '*$1*', (string) $result['reply']);
+
+    //     \Db::exec(
+    //         'INSERT INTO `chat_messages` (`tenant_id`, `session_id`, `sender`, `message`, `source`, `timestamp`) VALUES (?, ?, 2, ?, ?, NOW())',
+    //         [$tid, $sid, $replyText, 'whatsapp_' . $result['source']]
+    //     );
+
+    //     $token = !empty($tenant['whatsapp_token_enc']) ? \Crypto::decrypt((string) $tenant['whatsapp_token_enc']) : '';
+    //     $phoneId = (string) ($tenant['whatsapp_phone_id'] ?? '');
+
+    //     if ($token !== '' && $phoneId !== '') {
+    //         $graphUrl = base64_decode('aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20vdjIwLjAv') . $phoneId . '/messages';
+    //         $suggestions = array_slice((array) ($result['suggestions'] ?? []), 0, 3);
+
+    //         if ($suggestions !== []) {
+    //             $buttons = [];
+    //             foreach ($suggestions as $idx => $sug) {
+    //                 $title = mb_substr(trim((string) ($sug['text'] ?? '')), 0, 20);
+    //                 if ($title !== '') {
+    //                     $buttons[] = [
+    //                         'type' => 'reply',
+    //                         'reply' => [
+    //                             'id' => 'sug_' . ($idx + 1),
+    //                             'title' => $title,
+    //                         ],
+    //                     ];
+    //                 }
+    //             }
+
+    //             if ($buttons !== []) {
+    //                 $res = Http::withoutVerifying()
+    //                     ->withOptions(['force_ip_resolve' => 'v4'])
+    //                     ->withToken($token)
+    //                     ->timeout(20)
+    //                     ->post($graphUrl, [
+    //                         'messaging_product' => 'whatsapp',
+    //                         'to' => $waPhone,
+    //                         'type' => 'interactive',
+    //                         'interactive' => [
+    //                             'type' => 'button',
+    //                             'body' => ['text' => mb_substr($replyText, 0, 1024)],
+    //                             'action' => ['buttons' => $buttons],
+    //                         ],
+    //                     ]);
+
+    //                 if ($res->successful()) {
+    //                     return;
+    //                 }
+    //             }
+    //         }
+
+    //         Http::withoutVerifying()
+    //             ->withOptions(['force_ip_resolve' => 'v4'])
+    //             ->withToken($token)
+    //             ->timeout(20)
+    //             ->post($graphUrl, [
+    //                 'messaging_product' => 'whatsapp',
+    //                 'to' => $waPhone,
+    //                 'type' => 'text',
+    //                 'text' => ['body' => $replyText],
+    //             ]);
+    //     }
+    // }
 
     private function handleIncomingMessage(int $tid, array $tenant, array $settings, string $waPhone, string $profileName, string $text): void
     {
