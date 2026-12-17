@@ -15,6 +15,7 @@
 /node_modules
 /public/build
 /public/hot
+/public/uploads/media/
 /public/storage
 /storage/*.key
 /storage/pail
@@ -22,3 +23,4 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+public/uploads/media/*
