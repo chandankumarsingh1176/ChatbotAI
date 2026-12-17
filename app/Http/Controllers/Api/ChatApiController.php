@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use App\Services\AutoDatabaseAiService;
+use App\Services\OnlineFallbackFaqService;
 
 require_once app_path('Services/includes/bootstrap.php');
 
@@ -161,21 +162,26 @@ class ChatApiController extends Controller
             'success' => true,
             'session' => $sessionUid,
             'reply' => $result['reply'],
-            'suggestions' => $result['suggestions']
+            'suggestions' => $result['suggestions'],
+            'media' => $result['media'] ?? [],
         ]);
     }
+
     public function processQueryWithKnowledgeAndAi(int $tid, int $sid, string $question, array $settings): array
     {
+        $matchedMedia = $this->matchApprovedMedia($tid, $question, $settings);
+
         $exactFaq = \Db::one(
-            'SELECT * FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL AND `kind` IN (1, 2) AND LOWER(`user_question`) = LOWER(?) LIMIT 1',
-            [$tid, $question]
+            'SELECT * FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL AND `status` = ? AND `kind` IN (1, 2) AND LOWER(`user_question`) = LOWER(?) LIMIT 1',
+            [$tid, 'approved', $question]
         );
         if ($exactFaq !== null) {
             $reply = $this->renderReply($tid, $sid, (string) $exactFaq['bot_response'], $settings);
             return [
                 'reply' => $reply,
                 'source' => 'faq',
-                'suggestions' => $this->getChildSuggestions($tid, (int) $exactFaq['id'], $settings)
+                'suggestions' => $this->getChildSuggestions($tid, (int) $exactFaq['id'], $settings),
+                'media' => $matchedMedia
             ];
         }
 
@@ -201,13 +207,15 @@ class ChatApiController extends Controller
                             return [
                                 'reply' => $out['reply'],
                                 'source' => 'data',
-                                'suggestions' => []
+                                'suggestions' => [],
+                                'media' => $matchedMedia
                             ];
                         }
                     }
                 }
             }
         }
+
         $history = \Db::all(
             'SELECT `sender`, `message` FROM `chat_messages` WHERE `session_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 8',
             [$sid, $tid]
@@ -217,6 +225,7 @@ class ChatApiController extends Controller
         if (($settings['bot_safe_mode'] ?? '0') !== '1' && ($settings['ai_provider'] ?? 'auto') !== 'none') {
             $autoDbResult = AutoDatabaseAiService::answerFromConnectedDatabases($tid, $sid, $question, $history, $settings);
             if ($autoDbResult !== null) {
+                $autoDbResult['media'] = $matchedMedia;
                 return $autoDbResult;
             }
         }
@@ -228,7 +237,8 @@ class ChatApiController extends Controller
             return [
                 'reply' => $this->getSystemFallback($tid, 'fallback'),
                 'source' => 'fallback',
-                'suggestions' => $this->getRootSuggestions($tid, null, $settings)
+                'suggestions' => $this->getRootSuggestions($tid, null, $settings),
+                'media' => $matchedMedia
             ];
         }
 
@@ -239,26 +249,187 @@ class ChatApiController extends Controller
             return [
                 'reply' => $this->getSystemFallback($tid, 'error_external', 'We are experiencing a temporary technical issue retrieving information. Please try again shortly.'),
                 'source' => 'error',
-                'suggestions' => []
+                'suggestions' => [],
+                'media' => $matchedMedia
             ];
         }
 
         if ($retrievedChunks === []) {
+            if ($matchedMedia !== []) {
+                $firstCaption = trim((string) ($matchedMedia[0]['description'] ?? ''));
+                return [
+                    'reply' => $firstCaption !== '' ? $firstCaption : ('Here is the requested ' . strtoupper($matchedMedia[0]['type']) . ': ' . $matchedMedia[0]['title']),
+                    'source' => 'media',
+                    'suggestions' => $this->getRootSuggestions($tid, null, $settings),
+                    'media' => $matchedMedia,
+                ];
+            }
+
+            $onlineResult = OnlineFallbackFaqService::handleFallback($tid, $question, $history, $settings);
+            if ($onlineResult !== null) {
+                $onlineResult['media'] = $matchedMedia;
+                return $onlineResult;
+            }
+
             return [
                 'reply' => $this->getSystemFallback($tid, 'fallback', 'I do not have enough approved business information to answer that accurately. Would you like to speak with our support team?'),
                 'source' => 'fallback',
-                'suggestions' => $this->getRootSuggestions($tid, null, $settings)
+                'suggestions' => $this->getRootSuggestions($tid, null, $settings),
+                'media' => [],
             ];
         }
 
-        $history = \Db::all(
-            'SELECT `sender`, `message` FROM `chat_messages` WHERE `session_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 8',
-            [$sid, $tid]
-        );
-        $history = array_reverse($history);
-
-        return $this->callGenerativeAi($tid, $question, $retrievedChunks, $history, $settings);
+        $aiOut = $this->callGenerativeAi($tid, $question, $retrievedChunks, $history, $settings);
+        $aiOut['media'] = $matchedMedia;
+        return $aiOut;
     }
+    private function matchApprovedMedia(int $tid, string $question, array $settings): array
+    {
+        $items = \Db::all(
+            'SELECT * FROM `bot_media_contents` WHERE `tenant_id` = ? AND `is_active` = 1 AND `is_approved` = 1 AND `deleted_at` IS NULL ORDER BY `id` DESC',
+            [$tid]
+        );
+        if ($items === []) {
+            return [];
+        }
+
+        $qLower = mb_strtolower($question);
+        $matched = [];
+
+        foreach ($items as $item) {
+            $type = (string) ($item['media_type'] ?? 'text');
+            $flagKey = 'enable_media_' . $type;
+            if (($settings[$flagKey] ?? '1') !== '1') {
+                continue;
+            }
+
+            $kwList = array_filter(array_map('trim', explode(',', mb_strtolower((string) ($item['keywords'] ?? '')))));
+            $titleLower = mb_strtolower((string) ($item['title'] ?? ''));
+
+            $hit = false;
+            foreach ($kwList as $kw) {
+                if ($kw !== '' && str_contains($qLower, $kw)) {
+                    $hit = true;
+                    break;
+                }
+            }
+            if (!$hit && $titleLower !== '' && mb_strlen($titleLower) >= 4 && str_contains($qLower, $titleLower)) {
+                $hit = true;
+            }
+
+            if ($hit) {
+                $matched[] = [
+                    'id' => (int) $item['id'],
+                    'type' => $type,
+                    'title' => (string) $item['title'],
+                    'description' => (string) ($item['description'] ?? ''),
+                    'url' => !empty($item['file_path']) ? asset((string) $item['file_path']) : null,
+                ];
+            }
+            if (count($matched) >= 3) {
+                break;
+            }
+        }
+
+        return $matched;
+    }
+
+
+    // public function processQueryWithKnowledgeAndAi(int $tid, int $sid, string $question, array $settings): array
+    // {
+    //     $exactFaq = \Db::one(
+    //         'SELECT * FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL AND `kind` IN (1, 2) AND LOWER(`user_question`) = LOWER(?) LIMIT 1',
+    //         [$tid, $question]
+    //     );
+    //     if ($exactFaq !== null) {
+    //         $reply = $this->renderReply($tid, $sid, (string) $exactFaq['bot_response'], $settings);
+    //         return [
+    //             'reply' => $reply,
+    //             'source' => 'faq',
+    //             'suggestions' => $this->getChildSuggestions($tid, (int) $exactFaq['id'], $settings)
+    //         ];
+    //     }
+
+    //     if (class_exists('\\DataSource')) {
+    //         $intents = \Db::all('SELECT * FROM `data_intents` WHERE `tenant_id` = ? AND `is_active` = 1 AND `deleted_at` IS NULL', [$tid]);
+    //         foreach ($intents as $intent) {
+    //             $triggers = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $intent['trigger_phrases'])));
+    //             foreach ($triggers as $phrase) {
+    //                 if ($phrase !== '' && stripos($question, $phrase) !== false) {
+    //                     $param = null;
+    //                     if (!empty($intent['param_pattern']) && @preg_match('~' . $intent['param_pattern'] . '~i', $question, $m)) {
+    //                         $param = $m[1] ?? null;
+    //                     }
+    //                     $visitor = \Db::one('SELECT * FROM `chatbot_visitors` WHERE `session_id` = ? AND `tenant_id` = ?', [$sid, $tid]);
+    //                     $vData = [
+    //                         'name' => $visitor['full_name'] ?? '',
+    //                         'email' => $visitor['email'] ?? '',
+    //                         'phone' => $visitor['mobile'] ?? '',
+    //                         'course' => $visitor['selected_course'] ?? ''
+    //                     ];
+    //                     $out = \DataSource::answer($intent, $param, $vData, $sid);
+    //                     if (in_array($out['status'], ['ok', 'empty', 'need_param', 'need_lead'], true)) {
+    //                         return [
+    //                             'reply' => $out['reply'],
+    //                             'source' => 'data',
+    //                             'suggestions' => []
+    //                         ];
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //     }
+    //     $history = \Db::all(
+    //         'SELECT `sender`, `message` FROM `chat_messages` WHERE `session_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 8',
+    //         [$sid, $tid]
+    //     );
+    //     $history = array_reverse($history);
+
+    //     if (($settings['bot_safe_mode'] ?? '0') !== '1' && ($settings['ai_provider'] ?? 'auto') !== 'none') {
+    //         $autoDbResult = AutoDatabaseAiService::answerFromConnectedDatabases($tid, $sid, $question, $history, $settings);
+    //         if ($autoDbResult !== null) {
+    //             return $autoDbResult;
+    //         }
+    //     }
+
+    //     $safeMode = ($settings['bot_safe_mode'] ?? '0') === '1';
+    //     $provider = $settings['ai_provider'] ?? 'auto';
+
+    //     if ($safeMode || $provider === 'none') {
+    //         return [
+    //             'reply' => $this->getSystemFallback($tid, 'fallback'),
+    //             'source' => 'fallback',
+    //             'suggestions' => $this->getRootSuggestions($tid, null, $settings)
+    //         ];
+    //     }
+
+    //     try {
+    //         $retrievedChunks = $this->retrieveClientKnowledge($tid, $question);
+    //     } catch (\Throwable $e) {
+    //         \Util::log('Knowledge retrieval failed: ' . $e->getMessage(), 'error.log');
+    //         return [
+    //             'reply' => $this->getSystemFallback($tid, 'error_external', 'We are experiencing a temporary technical issue retrieving information. Please try again shortly.'),
+    //             'source' => 'error',
+    //             'suggestions' => []
+    //         ];
+    //     }
+
+    //     if ($retrievedChunks === []) {
+    //         return [
+    //             'reply' => $this->getSystemFallback($tid, 'fallback', 'I do not have enough approved business information to answer that accurately. Would you like to speak with our support team?'),
+    //             'source' => 'fallback',
+    //             'suggestions' => $this->getRootSuggestions($tid, null, $settings)
+    //         ];
+    //     }
+
+    //     $history = \Db::all(
+    //         'SELECT `sender`, `message` FROM `chat_messages` WHERE `session_id` = ? AND `tenant_id` = ? ORDER BY `id` DESC LIMIT 8',
+    //         [$sid, $tid]
+    //     );
+    //     $history = array_reverse($history);
+
+    //     return $this->callGenerativeAi($tid, $question, $retrievedChunks, $history, $settings);
+    // }
 
     private function retrieveClientKnowledge(int $tid, string $question): array
     {

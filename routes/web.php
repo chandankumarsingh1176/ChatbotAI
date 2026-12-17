@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DataSourceController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\KnowledgeController;
+use App\Http\Controllers\Admin\MediaContentController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -64,6 +65,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/knowledge', [KnowledgeController::class, 'index'])->name('knowledge');
     Route::post('/knowledge', [KnowledgeController::class, 'action'])->name('knowledge.action');
+
+    Route::get('/media', [MediaContentController::class, 'index'])->name('media');
+    Route::post('/media/action', [MediaContentController::class, 'action'])->name('media.action');
 
     Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 });

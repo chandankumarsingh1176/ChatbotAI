@@ -16,11 +16,12 @@ class FaqController extends Controller
     private function faqRows(int $tid): array
     {
         $rows = [];
-        foreach (\Db::all('SELECT ' . self::FAQ_COLUMNS . ' FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL ORDER BY `sort_order`, `id`', [$tid]) as $row) {
+        foreach (\Db::all('SELECT ' . self::FAQ_COLUMNS . ' FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL AND (`status` = \'approved\' OR `status` IS NULL) ORDER BY `sort_order`, `id`', [$tid]) as $row) {
             $rows[(int) $row['id']] = $row;
         }
         return $rows;
     }
+
 
     private function faqSubtree(array $rows, int $id): array
     {
@@ -147,7 +148,10 @@ class FaqController extends Controller
         $seen = [];
         $treeHtml = $roots === [] ? '' : $this->renderTreeHtml($roots, $children, $seen);
         $isAdmin = call_user_func(['\\Auth', 'isAdmin']);
-
+        $pendingFaqs = \Db::all(
+            'SELECT * FROM `faq` WHERE `tenant_id` = ? AND `deleted_at` IS NULL AND `status` = ? ORDER BY `id` DESC',
+            [$tid, 'pending']
+        );
         return view('admin.faqs', [
             'isEditor' => false,
             'rows' => $rows,
@@ -156,6 +160,7 @@ class FaqController extends Controller
             'system' => $system,
             'kindLabels' => self::KIND_LABELS,
             'isAdmin' => $isAdmin,
+            'pendingFaqs' => $pendingFaqs,
         ]);
     }
 
@@ -166,6 +171,16 @@ class FaqController extends Controller
         $me = call_user_func(['\\Auth', 'id']);
         $action = (string) $request->input('action', '');
         $rows = $this->faqRows($tid);
+        if ($action === 'approve') {
+            $id = (int) $request->input('id', 0);
+            \Db::exec(
+                'UPDATE `faq` SET `status` = ? WHERE `id` = ? AND `tenant_id` = ? AND `deleted_at` IS NULL',
+                ['approved', $id, $tid]
+            );
+            \Activity::log(\Activity::FAQ_CHANGE, $me, $tid, 'Approved AI-learned FAQ #' . $id);
+            call_user_func(['\\Auth', 'flash'], 'success', 'FAQ candidate approved and is now live.');
+            return redirect()->route('admin.faqs');
+        }
 
         if ($action === 'delete') {
             $id = (int) $request->input('id', 0);

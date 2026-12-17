@@ -14,6 +14,7 @@ final class Layout
             ['visitors',    'Leads & Visitors',   'earth-americas',       Auth::ROLE_AGENT],
             ['faqs',        'FAQs & Flow',        'circle-question',      Auth::ROLE_AGENT],
             ['knowledge',   'Business Knowledge', 'book',                 Auth::ROLE_ADMIN],
+            ['media',       'Media Content',      'photo-film',           Auth::ROLE_ADMIN],
             ['suggestions', 'Button Analytics',   'lightbulb',            Auth::ROLE_AGENT],
             ['datasources', 'Live Data',          'database',             Auth::ROLE_ADMIN],
             ['users',       'Team',               'users',                Auth::ROLE_ADMIN],

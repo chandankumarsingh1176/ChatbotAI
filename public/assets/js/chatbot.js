@@ -290,12 +290,43 @@
       hideTyping();
       if (res.session) { state.session = res.session; save('session', res.session); }
       addMessage(res.reply || 'Sorry, I could not process that.', false);
+       renderMedia(res.media);
       renderChips(res.suggestions);
     }).catch(function () {
       hideTyping();
       addMessage('Something went wrong. Please check your connection and try again.', false, false);
     }).then(function () { setBusy(false); input.focus(); });
   }
+
+  function renderMedia(mediaList) {
+    if (!Array.isArray(mediaList) || mediaList.length === 0) return;
+    var container = root.querySelector('.bai-messages') || root.querySelector('[class*="message"]')?.parentNode;
+    if (!container) return;
+
+    mediaList.forEach(function (m) {
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'margin: 6px 0 10px 0; max-width: 85%; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);';
+
+      if (m.type === 'image' && m.url) {
+        wrap.innerHTML = '<img src="' + m.url + '" alt="' + (m.title || '') + '" style="max-width:100%;border-radius:8px;display:block;">' +
+          (m.title ? '<div style="font-size:12px;margin-top:6px;font-weight:600;color:#1e293b;">' + m.title + '</div>' : '');
+      } else if (m.type === 'video' && m.url) {
+        wrap.innerHTML = '<video src="' + m.url + '" controls playsinline style="max-width:100%;border-radius:8px;display:block;"></video>' +
+          (m.title ? '<div style="font-size:12px;margin-top:6px;font-weight:600;color:#1e293b;">' + m.title + '</div>' : '');
+      } else if (m.type === 'pdf' && m.url) {
+        wrap.innerHTML = '<a href="' + m.url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:#f8fafc;border-radius:8px;text-decoration:none;color:#0f172a;font-size:13px;font-weight:600;">' +
+          '<span style="font-size:18px;">📄</span><span style="flex:1;">' + (m.title || 'Download PDF') + '</span><span style="color:#2563eb;font-size:12px;">Open &nearr;</span></a>';
+      } else if (m.type === 'text' && m.description) {
+        wrap.innerHTML = '<div style="font-size:13px;color:#334155;line-height:1.4;">' + m.description + '</div>';
+      } else {
+        return;
+      }
+
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+    });
+  }
+
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();

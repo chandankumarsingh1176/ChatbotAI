@@ -200,7 +200,7 @@ class WhatsAppWebhookController extends Controller
         $chatEngine = new ChatApiController();
         $result = $chatEngine->processQueryWithKnowledgeAndAi($tid, $sid, $text, $settings);
 
-        $replyText = (string) $result['reply'];
+        $replyText = preg_replace('/\*\*(.*?)\*\*/', '*$1*', (string) $result['reply']);
         \Db::exec(
             'INSERT INTO `chat_messages` (`tenant_id`, `session_id`, `sender`, `message`, `source`, `timestamp`) VALUES (?, ?, 2, ?, ?, NOW())',
             [$tid, $sid, $replyText, 'whatsapp_' . $result['source']]
@@ -211,16 +211,86 @@ class WhatsAppWebhookController extends Controller
 
         if ($token !== '' && $phoneId !== '') {
             $graphUrl = base64_decode('aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20vdjIwLjAv') . $phoneId . '/messages';
-            Http::withoutVerifying()
-                ->withOptions(['force_ip_resolve' => 'v4'])
-                ->withToken($token)
-                ->timeout(20)
-                ->post($graphUrl, [
-                    'messaging_product' => 'whatsapp',
-                    'to' => $waPhone,
-                    'type' => 'text',
-                    'text' => ['body' => $replyText],
-                ]);
+            $suggestions = array_slice((array) ($result['suggestions'] ?? []), 0, 3);
+            $textDelivered = false;
+
+            if ($suggestions !== []) {
+                $buttons = [];
+                foreach ($suggestions as $idx => $sug) {
+                    $title = mb_substr(trim((string) ($sug['text'] ?? '')), 0, 20);
+                    if ($title !== '') {
+                        $buttons[] = [
+                            'type' => 'reply',
+                            'reply' => [
+                                'id' => 'sug_' . ($idx + 1),
+                                'title' => $title,
+                            ],
+                        ];
+                    }
+                }
+
+                if ($buttons !== []) {
+                    $res = Http::withoutVerifying()
+                        ->withOptions(['force_ip_resolve' => 'v4'])
+                        ->withToken($token)
+                        ->timeout(20)
+                        ->post($graphUrl, [
+                            'messaging_product' => 'whatsapp',
+                            'to' => $waPhone,
+                            'type' => 'interactive',
+                            'interactive' => [
+                                'type' => 'button',
+                                'body' => ['text' => mb_substr($replyText, 0, 1024)],
+                                'action' => ['buttons' => $buttons],
+                            ],
+                        ]);
+                    $textDelivered = $res->successful();
+                }
+            }
+
+            if (!$textDelivered) {
+                Http::withoutVerifying()
+                    ->withOptions(['force_ip_resolve' => 'v4'])
+                    ->withToken($token)
+                    ->timeout(20)
+                    ->post($graphUrl, [
+                        'messaging_product' => 'whatsapp',
+                        'to' => $waPhone,
+                        'type' => 'text',
+                        'text' => ['body' => $replyText],
+                    ]);
+            }
+
+            foreach ((array) ($result['media'] ?? []) as $m) {
+                $mType = (string) ($m['type'] ?? '');
+                $mUrl = (string) ($m['url'] ?? '');
+                $mTitle = (string) ($m['title'] ?? '');
+                $mCaption = (string) (($m['description'] ?? '') !== '' ? $m['description'] : $mTitle);
+
+                if ($mUrl === '' || !in_array($mType, ['image', 'video', 'pdf'], true)) {
+                    continue;
+                }
+
+                $waType = $mType === 'pdf' ? 'document' : $mType;
+                $mediaPayload = [
+                    'link' => $mUrl,
+                    'caption' => mb_substr($mCaption, 0, 1024),
+                ];
+                if ($waType === 'document') {
+                    $mediaPayload['filename'] = preg_replace('/[^a-zA-Z0-9._-]/', '_', $mTitle) . '.pdf';
+                }
+
+                Http::withoutVerifying()
+                    ->withOptions(['force_ip_resolve' => 'v4'])
+                    ->withToken($token)
+                    ->timeout(25)
+                    ->post($graphUrl, [
+                        'messaging_product' => 'whatsapp',
+                        'to' => $waPhone,
+                        'type' => $waType,
+                        $waType => $mediaPayload,
+                    ]);
+            }
         }
     }
 }

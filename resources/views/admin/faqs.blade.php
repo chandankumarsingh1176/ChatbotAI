@@ -1,4 +1,3 @@
-
 @if ($isEditor)
 @php
 \Layout::header($editId > 0 ? 'Edit item #' . $editId : 'New item', 'faqs', 'Questions, answers and guided-flow
@@ -6,6 +5,7 @@ buttons');
 @endphp
 
 <p><a href="{{ route('admin.faqs') }}">&larr; Back to the list</a></p>
+
 <form method="POST" action="{{ route('admin.faqs.action') }}" class="card-panel">
     @csrf
     <input type="hidden" name="action" value="save">
@@ -20,7 +20,8 @@ buttons');
             </select>
             <div class="form-text">FAQ: answers typed questions. Flow button: reached by clicking. System message:
                 fallback / error texts (keys <code>fallback</code>, <code>error_input</code>,
-                <code>error_timeout</code>, <code>error_external</code>).</div>
+                <code>error_timeout</code>, <code>error_external</code>).
+            </div>
         </div>
         <div class="col-md-8">
             <label class="form-label" for="user_question">Question or button text</label>
@@ -34,7 +35,8 @@ buttons');
             <div class="form-text">Use <code>@{{name|there}}</code>, <code>@{{course}}</code>, <code>@{{email}}</code>,
                 <code>@{{site_name}}</code>, <code>@{{support_email}}</code>, <code>@{{office_hours}}</code>,
                 <code>@{{office_status}}</code> or any captured variable. Formatting: <code>**bold**</code>,
-                <code>[text](https://link)</code>.</div>
+                <code>[text](https://link)</code>.
+            </div>
         </div>
         <div class="col-md-6">
             <label class="form-label" for="parent_id">Shown as a button under</label>
@@ -92,14 +94,16 @@ buttons');
             <input class="form-control" id="capture_var" name="capture_var"
                 value="{{ (string) ($f['capture_var'] ?? '') }}" maxlength="40" placeholder="background">
             <div class="form-text">When this button is clicked, its text is stored under this name and can be used as
-                <code>@{{background}}</code> or in routing rules.</div>
+                <code>@{{background}}</code> or in routing rules.
+            </div>
         </div>
         <div class="col-12">
             <label class="form-label" for="route_rules">Routing rules (JSON, optional)</label>
             <textarea class="form-control mono" id="route_rules" name="route_rules"
                 rows="3">{{ (string) ($f['route_rules'] ?? '') }}</textarea>
             <div class="form-text">Show another item instead when a remembered value matches:
-                <code>[{"if":{"course":"Full Stack Development"},"goto_key":"tech_fullstack"}]</code></div>
+                <code>[{"if":{"course":"Full Stack Development"},"goto_key":"tech_fullstack"}]</code>
+            </div>
         </div>
     </div>
     <div class="mt-3 d-flex gap-2">
@@ -115,6 +119,54 @@ buttons');
 @php
 \Layout::header('FAQs & Flow', 'faqs', 'The answers and guided conversation of your chatbot');
 @endphp
+
+@if (!empty($pendingFaqs))
+<div class="card-panel mb-4 border-warning">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0 text-warning"><i class="fa-solid fa-sparkles"></i> Pending AI-Learned FAQ Candidates ({{
+            count($pendingFaqs) }})</h2>
+        <small class="text-muted">Review and approve new facts discovered via Online Fallback</small>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Question</th>
+                    <th>Extracted Answer</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($pendingFaqs as $pf)
+                <tr>
+                    <td class="fw-semibold">{{ $pf['user_question'] }}</td>
+                    <td>{{ $pf['bot_response'] }}</td>
+                    <td class="text-end text-nowrap">
+                        <form method="post" action="{{ route('admin.faqs.action') }}" class="d-inline">
+                            @csrf
+                            <input type="hidden" name="action" value="approve">
+                            <input type="hidden" name="id" value="{{ $pf['id'] }}">
+                            <button class="btn btn-sm btn-success" type="submit">
+                                <i class="fa-solid fa-check"></i> Approve
+                            </button>
+                        </form>
+                        <form method="post" action="{{ route('admin.faqs.action') }}" class="d-inline"
+                            onsubmit="return confirm('Reject and remove this candidate?');">
+                            @csrf
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="{{ $pf['id'] }}">
+                            <button class="btn btn-sm btn-ghost text-danger" type="submit">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
 
 <div class="card-panel">
     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -217,7 +269,8 @@ buttons');
                     @empty
                     <tr>
                         <td class="text-muted">No system messages yet. Add one of type "System message" with key
-                            <code>fallback</code>.</td>
+                            <code>fallback</code>.
+                        </td>
                     </tr>
                     @endforelse
                 </tbody>
