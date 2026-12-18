@@ -186,7 +186,9 @@ class SettingsController extends Controller
             'ai_gemini_model'        => mb_substr($post('ai_gemini_model', 'gemini-2.0-flash'), 0, 80),
             'ai_system_prompt'       => mb_substr($post('ai_system_prompt'), 0, 3000),
             'ai_use_platform_keys'   => $request->boolean('ai_use_platform_keys') ? '1' : '0',
-            'lead_form'              => (string) $leadJson,
+            'enable_online_fallback'     => $request->boolean('enable_online_fallback') ? '1' : '0',
+            'enable_online_faq_learning' => $request->boolean('enable_online_faq_learning') ? '1' : '0',
+            'lead_form'                  => (string) $leadJson,
         ]);
 
         try {

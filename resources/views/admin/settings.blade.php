@@ -218,6 +218,26 @@ $tenant['name']);
                         <textarea class="form-control" id="ai_system_prompt" name="ai_system_prompt" rows="4"
                             maxlength="3000"
                             placeholder="You are the assistant of @{{site_name}}. Answer briefly and only about this business…">{{ $s['ai_system_prompt'] }}</textarea>
+                        <div class="mt-3 mb-2 form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="enable_online_fallback"
+                                name="enable_online_fallback" value="1" {{ ($s['enable_online_fallback'] ?? '0' )==='1'
+                                ? 'checked' : '' }}>
+                            <label class="form-check-label" for="enable_online_fallback">
+                                <strong>Enable Online Fallback</strong> (Search verified public knowledge when local DB
+                                &amp; FAQs have no answer)
+                            </label>
+                        </div>
+
+                        <div class="mb-3 form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="enable_online_faq_learning"
+                                name="enable_online_faq_learning" value="1" {{ ($s['enable_online_faq_learning'] ?? '1'
+                                )==='1' ? 'checked' : '' }}>
+                            <label class="form-check-label" for="enable_online_faq_learning">
+                                <strong>Auto-Save Pending FAQ Candidates</strong> (Requires Admin approval before going
+                                live)
+                            </label>
+                        </div>
+
                         <div class="form-text">The AI is only asked when no FAQ, button or live-data answer matched. It
                             receives the closest FAQ entries as reference. Keys are stored encrypted.</div>
                     </div>
